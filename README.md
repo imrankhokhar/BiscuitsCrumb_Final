@@ -20,6 +20,16 @@ VITE_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 
 Use the publishable key, not the secret key.
 
+## Deploy
+
+Put the same `.env` in this folder on the server, then:
+
+```bash
+docker compose up -d --build
+```
+
+The site is served on port 8080. The Supabase values are read while the image builds, so change `.env` and run that command again after editing it.
+
 ## Supabase
 
 Auth is email and password.
