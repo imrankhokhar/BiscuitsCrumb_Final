@@ -331,25 +331,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  const applyChargeTotals = useCallback((amount: number) => {
+    setMyPayable(amount)
+    setPayableDueNow(Math.max(0, +(amount - pendingTotal).toFixed(2)))
+  }, [pendingTotal])
+
   const addItemCharge = useCallback(
     async (itemId: string) => {
       const result = await api.chargeItem(itemId)
       applyStock(result.item.id, result.item.quantity)
-      await Promise.all([refreshPayable(), refreshItems()])
-      playNotifySound('item')
+      applyChargeTotals(result.payable.amount)
       return result.chargeId
     },
-    [applyStock, refreshPayable, refreshItems, playNotifySound],
+    [applyStock, applyChargeTotals],
   )
 
   const undoItemCharge = useCallback(
     async (chargeId: string) => {
       const result = await api.undoCharge(chargeId)
-      applyStock(String(result.item.id), result.item.quantity)
-      await Promise.all([refreshPayable(), refreshItems()])
-      playNotifySound('unselect')
+      applyStock(result.item.id, result.item.quantity)
+      applyChargeTotals(result.payable.amount)
     },
-    [applyStock, refreshPayable, refreshItems, playNotifySound],
+    [applyStock, applyChargeTotals],
   )
 
   const selfPay = useCallback(

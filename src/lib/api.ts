@@ -294,75 +294,17 @@ async function accountFor(userId: string): Promise<Db | null> {
   return row
 }
 
-async function ensureAccount(userId: string, currencyId: string): Promise<Db> {
-  const { data, error } = await supabase.from('PayableAccount').select('*').eq('userId', userId).limit(1)
-  raise(error)
-  const row = (data?.[0] as Db | undefined) ?? null
-  if (row && !row.deletedAt) return row
-  if (row) {
-    const updated = await supabase
-      .from('PayableAccount')
-      .update({ deletedAt: null, deletedByUserId: null, deleteByName: '' })
-      .eq('id', row.id)
-      .select('*')
-      .single()
-    raise(updated.error)
-    return updated.data as Db
+function chargePayload(data: unknown) {
+  const row = (data ?? {}) as Db
+  return {
+    payable: {
+      amount: round2(num(row.amount)),
+      totalCharged: round2(num(row.totalCharged)),
+      totalPaid: round2(num(row.totalPaid)),
+    },
+    chargeId: String(row.chargeId ?? ''),
+    item: { id: String(row.itemId ?? ''), quantity: num(row.quantity) },
   }
-  const created = await supabase
-    .from('PayableAccount')
-    .insert({
-      userId,
-      currencyId,
-      balance: 0,
-      totalCharged: 0,
-      totalPaid: 0,
-      deleteByName: '',
-      createdAt: nowIso(),
-      updatedAt: nowIso(),
-    })
-    .select('*')
-    .single()
-  raise(created.error)
-  return created.data as Db
-}
-
-function missingRpc(error: { code?: string; message: string }) {
-  return error.code === 'PGRST202' || /could not find the function/i.test(error.message)
-}
-
-/** Drop one unit. A normal update is ignored when Items blocks the signed-in user, so the database function is the write that sticks. */
-async function takeOne(itemId: string, currentQty: number): Promise<number> {
-  const rpc = await supabase.rpc('take_item_unit', { item_id: itemId })
-  if (!rpc.error && rpc.data != null) return num(rpc.data)
-  if (rpc.error && !missingRpc(rpc.error)) throw new Error(rpc.error.message)
-  const updated = await supabase
-    .from('Items')
-    .update({ quantity: currentQty - 1 })
-    .eq('id', itemId)
-    .eq('quantity', currentQty)
-    .select('quantity')
-    .maybeSingle()
-  if (updated.error && updated.error.code !== 'PGRST116') throw new Error(updated.error.message)
-  if (updated.data) return num(updated.data.quantity)
-  throw new Error('Could not update stock')
-}
-
-async function returnOne(itemId: string): Promise<number | null> {
-  const rpc = await supabase.rpc('return_item_unit', { item_id: itemId })
-  if (!rpc.error && rpc.data != null) return num(rpc.data)
-  if (rpc.error && !missingRpc(rpc.error)) throw new Error(rpc.error.message)
-  const current = await supabase.from('Items').select('quantity').eq('id', itemId).maybeSingle()
-  if (current.error || !current.data) return null
-  const nextQty = num(current.data.quantity) + 1
-  const updated = await supabase
-    .from('Items')
-    .update({ quantity: nextQty })
-    .eq('id', itemId)
-    .select('quantity')
-    .maybeSingle()
-  if (updated.error && updated.error.code !== 'PGRST116') throw new Error(updated.error.message)
-  return updated.data ? num(updated.data.quantity) : null
 }
 
 function mapPending(row: Db): PendingPayment {
@@ -657,140 +599,16 @@ export const api = {
     }
   },
 
-  // ponytail: stock and the charge are separate writes. Two overlapping clicks can still oversell. Upgrade path: one Postgres function that does both.
   async chargeItem(id: string) {
-    const userId = await requireUserId()
-    const itemQuery = await supabase.from('Items').select('*').eq('id', id).eq('isActive', true).maybeSingle()
-    raise(itemQuery.error)
-    const item = itemQuery.data as Db | null
-    if (!item) throw new Error('Item not found')
-    if (num(item.quantity) <= 0) throw new Error('Item is out of stock')
-    const settings = await toSettings(await loadSetting())
-    const account = await ensureAccount(userId, settings.currencyId)
-    const amount = num(item.price)
-    const nextQty = await takeOne(String(item.id), num(item.quantity))
-    const charge = await supabase
-      .from('ItemCharge')
-      .insert({
-        payableAccountId: account.id,
-        userId,
-        itemId: item.id,
-        itemTitle: item.title,
-        amount,
-        costAmount: num(item.buyingPrice),
-        currencyId: settings.currencyId,
-        deletedByName: '',
-        createdAt: nowIso(),
-      })
-      .select('id')
-      .single()
-    if (charge.error || !charge.data) {
-      await returnOne(String(item.id)).catch(() => undefined)
-      throw new Error(charge.error?.message ?? 'Charge failed')
-    }
-    const chargeRow = charge.data
-    const payable = await supabase
-      .from('PayableAccount')
-      .update({
-        balance: round2(num(account.balance) + amount),
-        totalCharged: round2(num(account.totalCharged) + amount),
-        currencyId: settings.currencyId,
-      })
-      .eq('id', account.id)
-      .select('userId,balance,totalCharged,totalPaid')
-      .single()
-    raise(payable.error)
-    const row = payable.data as Db
-    return {
-      payable: {
-        userId: String(row.userId),
-        amount: round2(num(row.balance)),
-        totalCharged: round2(num(row.totalCharged)),
-        totalPaid: round2(num(row.totalPaid)),
-      },
-      chargeId: String(chargeRow.id),
-      item: mapItem({ ...item, quantity: nextQty }, { code: settings.currency, symbol: settings.currencySymbol }),
-    }
+    const { data, error } = await supabase.rpc('charge_item', { item_id: id })
+    if (error) throw new Error(error.message)
+    return chargePayload(data)
   },
 
   async undoCharge(chargeId: string) {
-    const user = await loadUser(await requireUserId())
-    const chargeQuery = await supabase
-      .from('ItemCharge')
-      .select('*')
-      .eq('id', chargeId)
-      .eq('userId', user.id)
-      .is('deletedAt', null)
-      .maybeSingle()
-    raise(chargeQuery.error)
-    const charge = chargeQuery.data as Db | null
-    if (!charge) throw new Error('Charge not found')
-    const pending = await pendingFor(user.id)
-    const pendingTotal = round2(pending.reduce((sum, row) => sum + num(row.amount), 0))
-    if (pendingTotal > 0) {
-      const open = await supabase
-        .from('ItemCharge')
-        .select('id,amount')
-        .eq('userId', user.id)
-        .is('deletedAt', null)
-        .order('createdAt', { ascending: true })
-        .limit(500)
-      raise(open.error)
-      let remaining = pendingTotal
-      const locked = new Set<string>()
-      for (const row of (open.data ?? []) as Db[]) {
-        if (remaining <= 0) break
-        locked.add(String(row.id))
-        remaining = round2(remaining - num(row.amount))
-      }
-      if (locked.has(String(charge.id))) {
-        throw new Error(
-          'This item is covered by a pending payment request and cannot be unselected until admin accepts or rejects it.',
-        )
-      }
-    }
-    const account = await accountFor(user.id)
-    if (!account) throw new Error('Payable account not found')
-    const settings = await toSettings(await loadSetting())
-    const removed = await supabase
-      .from('ItemCharge')
-      .update({
-        deletedAt: new Date().toISOString(),
-        deletedByUserId: user.id,
-        deletedByName: user.name,
-      })
-      .eq('id', charge.id)
-    raise(removed.error)
-    const item = await supabase.from('Items').select('*').eq('id', charge.itemId).maybeSingle()
-    raise(item.error)
-    let restored: Db = { id: charge.itemId, quantity: 0 }
-    if (item.data) {
-      const nextQty = await returnOne(String(charge.itemId))
-      restored = { ...(item.data as Db), quantity: nextQty ?? num(item.data.quantity) + 1 }
-    }
-    const balance = Math.max(0, round2(num(account.balance) - num(charge.amount)))
-    const totalCharged = Math.max(0, round2(num(account.totalCharged) - num(charge.amount)))
-    const payable = await supabase
-      .from('PayableAccount')
-      .update({ balance, totalCharged, currencyId: settings.currencyId })
-      .eq('id', account.id)
-      .select('userId,balance,totalCharged,totalPaid')
-      .single()
-    raise(payable.error)
-    const row = payable.data as Db
-    return {
-      payable: {
-        userId: String(row.userId),
-        amount: round2(num(row.balance)),
-        totalCharged: round2(num(row.totalCharged)),
-        totalPaid: round2(num(row.totalPaid)),
-      },
-      item: mapItem(restored, {
-        code: settings.currency,
-        symbol: settings.currencySymbol,
-      }),
-      itemTitle: String(charge.itemTitle),
-    }
+    const { data, error } = await supabase.rpc('undo_charge', { charge_id: chargeId })
+    if (error) throw new Error(error.message)
+    return chargePayload(data)
   },
 
   async myPayable() {

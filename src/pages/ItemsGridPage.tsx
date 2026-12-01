@@ -44,6 +44,7 @@ export function ItemsGridPage() {
     selfPay,
     currentUser,
     branding,
+    playNotifySound,
   } = useApp()
   const hasPendingPayment = pendingTotal > 0
   const confirm = useConfirm()
@@ -53,6 +54,8 @@ export function ItemsGridPage() {
   const [lockedChargeIds, setLockedChargeIds] = useState<Set<string>>(() => new Set())
   const [busyId, setBusyId] = useState<string | null>(null)
   const toastTimer = useRef<number | null>(null)
+  const soundTimer = useRef<number | null>(null)
+  const soundBurst = useRef<{ kind: 'item' | 'unselect'; hits: number } | null>(null)
   const canCharge = can('items.charge')
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || 'there'
   const selectedTotal = Object.values(picked).reduce((n, ids) => n + ids.length, 0)
@@ -80,8 +83,36 @@ export function ItemsGridPage() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current)
+      if (soundTimer.current) window.clearTimeout(soundTimer.current)
     }
   }, [])
+
+  function beginSoundBurst(kind: 'item' | 'unselect') {
+    const current = soundBurst.current
+    if (current && current.kind !== kind && current.hits > 0) playNotifySound(current.kind)
+    if (!current || current.kind !== kind) soundBurst.current = { kind, hits: 0 }
+    if (soundTimer.current) window.clearTimeout(soundTimer.current)
+    soundTimer.current = null
+  }
+
+  function scheduleSoundBurst() {
+    const burst = soundBurst.current
+    if (!burst || burst.hits === 0) return
+    if (soundTimer.current) window.clearTimeout(soundTimer.current)
+    soundTimer.current = window.setTimeout(() => {
+      const pending = soundBurst.current
+      if (pending && pending.hits > 0) playNotifySound(pending.kind)
+      soundBurst.current = null
+      soundTimer.current = null
+    }, 700)
+  }
+
+  function finishSoundBurst() {
+    const burst = soundBurst.current
+    if (!burst) return
+    burst.hits += 1
+    scheduleSoundBurst()
+  }
 
   function showToast(message: string, ms = 2200) {
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
@@ -101,11 +132,17 @@ export function ItemsGridPage() {
     }
 
     setBusyId(itemId)
+    beginSoundBurst('item')
     try {
-      await addItemCharge(itemId)
-      await restorePicked()
+      const chargeId = await addItemCharge(itemId)
+      setPicked((current) => ({
+        ...current,
+        [itemId]: [...(current[itemId] ?? []), chargeId],
+      }))
       showToast(`Added ${title} (${formatMoney(price, currency, currencies)})`)
+      finishSoundBurst()
     } catch (e) {
+      scheduleSoundBurst()
       showToast(e instanceof Error ? e.message : 'Could not add item')
     } finally {
       setBusyId(null)
@@ -127,11 +164,17 @@ export function ItemsGridPage() {
     }
 
     setBusyId(itemId)
+    beginSoundBurst('unselect')
     try {
       await undoItemCharge(chargeId)
-      await restorePicked()
+      setPicked((current) => ({
+        ...current,
+        [itemId]: (current[itemId] ?? []).filter((id) => id !== chargeId),
+      }))
       showToast(`Removed ${title} from your payable`)
+      finishSoundBurst()
     } catch (e) {
+      scheduleSoundBurst()
       showToast(e instanceof Error ? e.message : 'Could not unselect item')
     } finally {
       setBusyId(null)
