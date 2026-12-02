@@ -246,22 +246,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
+    // A hung Supabase call used to leave the screen on the dark loading view.
+    const slow = window.setTimeout(() => {
+      if (!cancelled) setBootstrapping(false)
+    }, 4000)
     ;(async () => {
       try {
         await Promise.all([refreshBranding(), api.publicTheme().then((choice) => paintColorTheme(choice)).catch(() => undefined)])
         const { user } = await api.me()
-        if (!cancelled) await loadSessionData(user)
+        if (cancelled) return
+        const pending = loadSessionData(user)
+        setBootstrapping(false)
+        await pending
       } catch {
         if (!cancelled) {
           setCurrentUser(null)
           applyThemePreference('system')
         }
       } finally {
+        window.clearTimeout(slow)
         if (!cancelled) setBootstrapping(false)
       }
     })()
     return () => {
       cancelled = true
+      window.clearTimeout(slow)
     }
   }, [loadSessionData, refreshBranding])
 

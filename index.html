@@ -10,6 +10,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      window.addEventListener('error', (event) => {
+        if (event.target !== window) return
+        const root = document.getElementById('root')
+        if (!root || root.childElementCount) return
+        root.textContent = event.message || 'The app failed to start'
+      })
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
