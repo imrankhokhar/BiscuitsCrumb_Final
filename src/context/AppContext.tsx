@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { api } from '../lib/api'
+import { paintColorTheme } from '../lib/colorThemes'
 import { applyThemePreference } from '../lib/theme'
 import type {
   Branding,
@@ -247,7 +248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     ;(async () => {
       try {
-        await refreshBranding()
+        await Promise.all([refreshBranding(), api.publicTheme().then((choice) => paintColorTheme(choice)).catch(() => undefined)])
         const { user } = await api.me()
         if (!cancelled) await loadSessionData(user)
       } catch {

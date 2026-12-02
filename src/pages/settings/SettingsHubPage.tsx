@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext'
 import { PageHeader } from '../../components/PageHeader'
 
 const LINKS: { to: string; title: string; desc: string; permission?: string }[] = [
-  { to: '/settings/theme', title: 'Theme', desc: 'Light, dark, or system preference' },
+  { to: '/settings/theme', title: 'Theme', desc: 'Light, dark, or system, and the app colors' },
   { to: '/settings/password', title: 'Change password', desc: 'Update your account password' },
   {
     to: '/settings/branding',

@@ -21,6 +21,7 @@ import type {
   ThemePreference,
   User,
 } from '../types.ts'
+import { normalizeColorChoice, type ColorChoice } from './colorThemes.ts'
 import { num, personName, round2, splitName, text } from './money.ts'
 import { parseStatement } from './statement.ts'
 import {
@@ -518,6 +519,33 @@ export const api = {
 
   async publicSounds() {
     return loadSounds()
+  },
+
+  async publicTheme(): Promise<ColorChoice> {
+    const rpc = await supabase.rpc('app_theme')
+    const missing = rpc.error?.code === 'PGRST202' || /could not find the function/i.test(rpc.error?.message ?? '')
+    const row = (Array.isArray(rpc.data) ? rpc.data[0] : rpc.data) as Db | null
+    if (rpc.error || !row) {
+      if (rpc.error && !missing) throw new Error(rpc.error.message)
+      return normalizeColorChoice('mint', '', '')
+    }
+    return normalizeColorChoice(text(row.colorTheme), text(row.colorAccent), text(row.colorSecondary))
+  },
+
+  async setColorTheme(choice: ColorChoice) {
+    try {
+      await saveSetting({
+        colorTheme: choice.id,
+        colorAccent: choice.accent,
+        colorSecondary: choice.secondary,
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      if (/colorTheme|colorAccent|colorSecondary|schema cache|column/i.test(message)) {
+        throw new Error('App colors are not set up yet. Run supabase/color-theme.sql in the Supabase SQL editor, then try again.')
+      }
+      throw error
+    }
   },
 
   async items() {
