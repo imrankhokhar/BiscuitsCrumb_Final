@@ -85,7 +85,6 @@ export function ManageItemsPage() {
       <PageHeader
         title="Manage Items"
         description={`Upload images from your device. Prices use Settings currency (${currency} · ${symbol}).`}
-        crumbs={[{ label: 'Manage Items' }]}
       />
 
       {(can('items.create') || (editing && can('items.update'))) && (

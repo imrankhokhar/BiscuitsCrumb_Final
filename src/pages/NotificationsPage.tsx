@@ -54,7 +54,6 @@ export function NotificationsPage() {
       <PageHeader
         title="Notifications"
         description="Payment alerts and account updates."
-        crumbs={[{ label: 'Notifications' }]}
         actions={
           unread > 0 ? (
             <button

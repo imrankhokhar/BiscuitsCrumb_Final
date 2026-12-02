@@ -54,7 +54,6 @@ export function RolesPage() {
       <PageHeader
         title="Roles & Permissions"
         description="Manage roles, then edit permissions for each role."
-        crumbs={[{ label: 'Roles & Permissions' }]}
         actions={
           can('roles.manage') ? (
             <Link to="/roles/new" className="btn primary">

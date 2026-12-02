@@ -67,7 +67,7 @@ export function RolePermissionsPage() {
     <section>
       <PageHeader
         title={`${role.name} permissions`}
-        description={`${role.code} · assign menu and action permissions`}
+        description={`Assign menu and action permissions`}
         crumbs={[
           { label: 'Roles & Permissions', to: '/roles' },
           { label: role.name },

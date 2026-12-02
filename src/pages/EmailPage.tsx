@@ -57,7 +57,6 @@ export function EmailPage() {
       <PageHeader
         title="Email"
         description="Send reminders using SMTP from Settings. Without SMTP, messages are logged on the server."
-        crumbs={[{ label: 'Email' }]}
       />
 
       <form className="panel stack" onSubmit={(e) => void onSubmit(e)}>

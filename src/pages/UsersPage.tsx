@@ -52,7 +52,6 @@ export function UsersPage() {
       <PageHeader
         title="Users"
         description="Manage accounts, roles, and active status."
-        crumbs={[{ label: 'Users' }]}
         actions={
           can('users.create') ? (
             <Link to="/users/new" className="btn primary">

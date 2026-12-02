@@ -209,7 +209,6 @@ export function PayablesPage() {
       <PageHeader
         title="Payables"
         description="Cards overview plus a detailed list with remaining balances."
-        crumbs={[{ label: 'Payables' }]}
       />
 
       {loading ? (

@@ -71,7 +71,6 @@ export function CashlinePage() {
       <PageHeader
         title="Cashline"
         description="Upload a bank/account statement and compare credits to app payments."
-        crumbs={[{ label: 'Cashline' }]}
       />
 
       <form className="panel stack cashline-upload" onSubmit={(e) => void onSubmit(e)}>

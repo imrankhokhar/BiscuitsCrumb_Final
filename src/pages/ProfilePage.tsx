@@ -69,7 +69,6 @@ export function ProfilePage() {
       <PageHeader
         title="Profile"
         description="Update your name and profile photo."
-        crumbs={[{ label: 'Profile' }]}
       />
 
       <form className="panel profile-card stack" onSubmit={(e) => void onSubmit(e)}>

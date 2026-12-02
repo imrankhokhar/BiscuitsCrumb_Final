@@ -422,6 +422,21 @@ async function insertProfile(id: string, name: string, email: string, roleId: st
   raise(updated.error)
 }
 
+const DEFAULT_EMAIL_TEMPLATES = [
+  {
+    code: 'payable_reminder',
+    name: 'Payable reminder',
+    subject: 'Outstanding payable reminder',
+    body: 'Hi {{name}},\n\nYour current payable amount is {{amount}}.\nPlease settle at your earliest convenience.\n\nThanks,\n{{appName}}',
+  },
+  {
+    code: 'welcome',
+    name: 'Welcome email',
+    subject: 'Welcome to {{appName}}',
+    body: 'Hi {{name}},\n\nWelcome to {{appName}} — {{tagline}}.\n\nYou can sign in and start picking items.\n\nThanks!',
+  },
+]
+
 export const api = {
   async me() {
     return { user: await loadUser(await requireUserId()) }
@@ -957,13 +972,23 @@ export const api = {
   async templates() {
     const { data, error } = await supabase.from('EmailTemplates').select('*').order('name')
     raise(error)
-    return { templates: ((data ?? []) as Db[]).map(mapTemplate) }
+    let rows = (data ?? []) as Db[]
+    if (rows.length === 0) {
+      const now = nowIso()
+      const inserted = await supabase
+        .from('EmailTemplates')
+        .insert(DEFAULT_EMAIL_TEMPLATES.map((template) => ({ ...template, createdAt: now, updatedAt: now })))
+        .select('*')
+      raise(inserted.error)
+      rows = (inserted.data ?? []) as Db[]
+    }
+    return { templates: rows.map(mapTemplate).sort((a, b) => a.name.localeCompare(b.name)) }
   },
 
   async updateTemplate(id: string, body: { name: string; subject: string; body: string }) {
     const { data, error } = await supabase
       .from('EmailTemplates')
-      .update({ name: body.name, subject: body.subject, body: body.body, updatedAt: new Date().toISOString() })
+      .update({ name: body.name, subject: body.subject, body: body.body, updatedAt: nowIso() })
       .eq('id', id)
       .select('*')
       .single()
@@ -972,14 +997,24 @@ export const api = {
   },
 
   async createTemplate(body: { code: string; name: string; subject: string; body: string }) {
-    const now = new Date().toISOString()
+    const now = nowIso()
     const { data, error } = await supabase
       .from('EmailTemplates')
       .insert({ code: body.code, name: body.name, subject: body.subject, body: body.body, createdAt: now, updatedAt: now })
       .select('*')
       .single()
-    raise(error)
+    if (error) {
+      if (error.code === '23505' || /duplicate|unique/i.test(error.message)) {
+        throw new Error('Template code already exists')
+      }
+      throw new Error(error.message)
+    }
     return { template: mapTemplate(data as Db) }
+  },
+
+  async deleteTemplate(id: string) {
+    const { error } = await supabase.from('EmailTemplates').delete().eq('id', id)
+    raise(error)
   },
 
   async emailUsers() {

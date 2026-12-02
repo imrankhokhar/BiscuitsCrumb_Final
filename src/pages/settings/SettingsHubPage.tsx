@@ -32,7 +32,7 @@ const LINKS: { to: string; title: string; desc: string; permission?: string }[] 
   {
     to: '/settings/templates',
     title: 'Email templates',
-    desc: 'Edit reminder and welcome templates',
+    desc: 'Add, edit, or delete email templates',
     permission: 'settings.update',
   },
 ]
@@ -45,7 +45,6 @@ export function SettingsHubPage() {
       <PageHeader
         title="Settings"
         description="Choose a section to configure your workspace."
-        crumbs={[{ label: 'Settings' }]}
       />
       <div className="settings-menu">
         {LINKS.filter((l) => !l.permission || can(l.permission)).map((l) => (

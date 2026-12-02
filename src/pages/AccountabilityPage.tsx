@@ -56,7 +56,6 @@ export function AccountabilityPage() {
       <PageHeader
         title="Accountability"
         description="Profit from sales minus buying cost, plus receivables and stock value."
-        crumbs={[{ label: 'Accountability' }]}
         actions={
           summary ? (
             <div className="row-actions">

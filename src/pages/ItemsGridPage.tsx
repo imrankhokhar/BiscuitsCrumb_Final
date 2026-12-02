@@ -240,7 +240,7 @@ export function ItemsGridPage() {
             <h1 className="items-brand-hero">{branding.appName}</h1>
             <p className="items-welcome-lead">
               {branding.tagline
-                ? `${branding.tagline}. Pick what you like — your payable updates as you go.`
+                ? `Pick what you like — your payable updates as you go.`
                 : 'Pick what you like — your payable updates as you go.'}
             </p>
           </div>
@@ -279,7 +279,7 @@ export function ItemsGridPage() {
         <div className="items-shelf-inner">
           <div className="items-shelf-head">
             <div className="items-shelf-titles">
-              <h2>Items</h2>
+              <h2>ITems</h2>
               <span className="items-info" tabIndex={0} aria-label="How to use items">
                 <span className="items-info-ico" aria-hidden>
                   i
