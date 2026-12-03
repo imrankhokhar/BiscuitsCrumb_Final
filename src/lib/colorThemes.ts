@@ -91,6 +91,13 @@ function mix(hex: string, toward: string, amount: number) {
   )
 }
 
+/** Dark enough to scan on white, still tinted with the theme accent. */
+export function qrModuleColor(accent: string) {
+  let color = isHexColor(accent) ? accent : '#0e7a5f'
+  for (let i = 0; i < 8 && luminance(color) > 0.18; i++) color = mix(color, '#04110e', 0.4)
+  return color
+}
+
 export function luminance(hex: string) {
   const [r, g, b] = hexToRgb(hex).map((channel) => {
     const value = channel / 255

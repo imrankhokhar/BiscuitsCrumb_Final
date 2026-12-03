@@ -671,9 +671,12 @@ export const api = {
     raise(roles.error)
     raise(accounts.error)
     raise(payments.error)
-    const userRoleIds = new Set(
+    const listedRoleIds = new Set(
       (roles.data ?? [])
-        .filter((role) => String(role.code).toLowerCase() === 'user')
+        .filter((role) => {
+          const code = String(role.code).toLowerCase()
+          return code === 'user' || code === 'admin'
+        })
         .map((role) => String(role.id)),
     )
     const accountByUser = new Map(
@@ -688,7 +691,11 @@ export const api = {
     }
     const payables: PayableRow[] = await Promise.all(
       ((users.data ?? []) as Db[])
-      .filter((user) => user.isActive !== false && userRoleIds.has(String(user.roleId)))
+      .filter(
+        (user) =>
+          user.isActive !== false &&
+          (listedRoleIds.has(String(user.roleId)) || accountByUser.has(String(user.id))),
+      )
       .map(async (user) => {
         const account = accountByUser.get(String(user.id)) ?? null
         const list = account ? (paymentsByAccount.get(String(account.id)) ?? []) : []

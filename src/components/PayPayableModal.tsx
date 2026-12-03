@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import { formatMoney } from '../lib/currency'
+import { paymentQrPayload } from '../lib/paymentQr'
+import { activeColorChoice, colorsFor, qrModuleColor } from '../lib/colorThemes'
 import type { CurrencyOption } from '../types'
+
+const PAYMENT_TILL_URL = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/company-assets/logo/biscuitscrumb-pay.png`
 
 const BANKING_APPS = [
   { id: 'jazzcash', label: 'JazzCash' },
@@ -37,6 +42,8 @@ export function PayPayableModal({
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [qrUrl, setQrUrl] = useState<string | null>(null)
+  const [qrInk, setQrInk] = useState('#0c3d32')
 
   useEffect(() => {
     if (!open) return
@@ -69,10 +76,45 @@ export function PayPayableModal({
     return () => document.removeEventListener('keydown', onKey)
   }, [open, busy, onClose])
 
-  if (!open) return null
-
   const payAmount =
     mode === 'full' ? balance : Math.max(0, Number.parseFloat(customAmount) || 0)
+
+  useEffect(() => {
+    const read = () => {
+      const mode = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
+      setQrInk(qrModuleColor(colorsFor(activeColorChoice(), mode).accent))
+    }
+    read()
+    const obs = new MutationObserver(read)
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] })
+    return () => obs.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!open || step !== 'apps' || currency.toUpperCase() !== 'PKR' || !(payAmount > 0)) {
+      setQrUrl(null)
+      return
+    }
+    let cancelled = false
+    QRCode.toDataURL(paymentQrPayload(payAmount), {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 520,
+      color: { dark: qrInk, light: '#ffffff' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrUrl(url)
+      })
+      .catch(() => {
+        if (!cancelled) setQrUrl(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, step, currency, payAmount, qrInk])
+
+  if (!open) return null
+
   const canConfirm = Boolean(method && receipt) && !busy
 
   function goPayNow() {
@@ -204,6 +246,20 @@ export function PayPayableModal({
 
             {method && (
               <div className="receipt-upload">
+                {qrUrl ? (
+                  <>
+                    <div className="pay-qr-card">
+                      <div className="pay-qr-plate">
+                        <img src={qrUrl} alt="Payment QR" className="pay-qr" />
+                      </div>
+                    </div>
+                    <p className="muted">
+                      Scan this code. {formatMoney(payAmount, currency, currencies)} is included for the app to fill in.
+                    </p>
+                  </>
+                ) : (
+                  <img src={PAYMENT_TILL_URL} alt="BiscuitsCrumb payment code" className="pay-till" />
+                )}
                 <label>
                   Upload payment proof (screenshot / image)
                   <input

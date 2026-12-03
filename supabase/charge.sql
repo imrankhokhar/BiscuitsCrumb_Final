@@ -118,7 +118,7 @@ begin
     raise exception 'Charge not found';
   end if;
 
-  select coalesce(sum(amount), 0) into pending_total
+  select coalesce(sum(amount)::numeric, 0) into pending_total
   from public."Payment"
   where "userId"::text = uid::text and status = 'pending';
 
@@ -135,7 +135,7 @@ begin
       if row.id::text = charge.id::text then
         locked := true;
       end if;
-      remaining := round(remaining - row.amount, 2);
+      remaining := round((remaining - row.amount)::numeric, 2);
     end loop;
     if locked then
       raise exception 'This item is covered by a pending payment request and cannot be unselected until admin accepts or rejects it.';

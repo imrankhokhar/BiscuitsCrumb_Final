@@ -1,4 +1,4 @@
-import { COLOR_THEMES, colorsFor, luminance, normalizeColorChoice } from './colorThemes.ts'
+import { COLOR_THEMES, colorsFor, luminance, normalizeColorChoice, qrModuleColor } from './colorThemes.ts'
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -28,5 +28,8 @@ assert(luminance(customDark.accent) > 0.35, 'custom dark accent stays visible')
 
 assert(normalizeColorChoice('nope', '', '').id === 'mint', 'unknown theme falls back to mint')
 assert(normalizeColorChoice('custom', 'zz', '#c4a574').accent === '#6d4b7a', 'bad custom accent uses the default')
+assert(luminance(qrModuleColor('#6ee0c0')) < 0.2, 'a light accent still scans')
+assert(luminance(qrModuleColor('#0e7a5f')) <= 0.18, 'a dark accent stays dark')
+assert(qrModuleColor('#be123c') !== qrModuleColor('#1d4e89'), 'the QR keeps the theme hue')
 
 console.log('ok')
