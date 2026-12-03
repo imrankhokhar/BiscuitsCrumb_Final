@@ -20,11 +20,11 @@ const MENU: {
   end?: boolean
   permission: string
   Icon: ComponentType<{ className?: string }>
-  badgeKey?: 'notifications'
+  badgeKey?: 'notifications' | 'payables'
 }[] = [
   { to: '/', label: 'Items', end: true, permission: 'items.view', Icon: IconGrid },
   { to: '/items', label: 'Manage Items', permission: 'items.manage', Icon: IconBox },
-  { to: '/payables', label: 'Payables', permission: 'payables.view', Icon: IconWallet },
+  { to: '/payables', label: 'Payables', permission: 'payables.view', Icon: IconWallet, badgeKey: 'payables' },
   {
     to: '/accountability',
     label: 'Accountability',
@@ -51,7 +51,7 @@ const MENU: {
 ]
 
 export function Layout() {
-  const { currentUser, can, branding, unreadNotifications } = useApp()
+  const { currentUser, can, branding, unreadNotifications, pendingPayableRequests } = useApp()
   const location = useLocation()
   const [navOpen, setNavOpen] = useState(false)
 
@@ -94,12 +94,13 @@ export function Layout() {
         </div>
         <nav className="side-nav-links">
           {links.map((m) => {
-            const badge =
-              m.badgeKey === 'notifications' && unreadNotifications > 0
-                ? unreadNotifications > 99
-                  ? '99+'
-                  : String(unreadNotifications)
-                : null
+            const count =
+              m.badgeKey === 'notifications'
+                ? unreadNotifications
+                : m.badgeKey === 'payables'
+                  ? pendingPayableRequests
+                  : 0
+            const badge = count > 0 ? (count > 99 ? '99+' : String(count)) : null
             return (
               <NavLink key={m.to} to={m.to} end={m.end}>
                 <m.Icon className="nav-ico" />

@@ -44,7 +44,7 @@ function flattenPayableRows(payables: PayableRow[]): PayableRow[] {
 }
 
 export function PayablesPage() {
-  const { currency, currencies, can } = useApp()
+  const { currency, currencies, can, refreshPendingPayables } = useApp()
   const confirm = useConfirm()
   const [rows, setRows] = useState<PayableRow[]>([])
   const [userCards, setUserCards] = useState<PayableRow[]>([])
@@ -139,6 +139,7 @@ export function PayablesPage() {
       closeReview()
       if (selected?.userId === reviewRow.userId) setSelected(null)
       await load()
+      await refreshPendingPayables().catch(() => undefined)
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Could not update payment')
     } finally {

@@ -916,6 +916,15 @@ export const api = {
     return { notifications }
   },
 
+  async pendingPayableRequests() {
+    const { count, error } = await supabase
+      .from('Payment')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending')
+    raise(error)
+    return { count: count ?? 0 }
+  },
+
   async unreadNotifications() {
     const userId = await requireUserId()
     const { count, error } = await supabase

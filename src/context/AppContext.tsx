@@ -38,6 +38,7 @@ interface AppContextValue {
   pendingTotal: number
   payableDueNow: number
   unreadNotifications: number
+  pendingPayableRequests: number
   can: (code: string) => boolean
   playNotifySound: (kind?: NotifySoundKind) => void
   refreshItems: () => Promise<void>
@@ -45,6 +46,7 @@ interface AppContextValue {
   refreshBranding: () => Promise<void>
   refreshSounds: () => Promise<void>
   refreshUnreadNotifications: () => Promise<void>
+  refreshPendingPayables: () => Promise<void>
   login: (email: string, password: string) => Promise<string | null>
   signup: (name: string, email: string, password: string) => Promise<string | null>
   logout: () => Promise<void>
@@ -96,6 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pendingTotal, setPendingTotal] = useState(0)
   const [payableDueNow, setPayableDueNow] = useState(0)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const [pendingPayableRequests, setPendingPayableRequests] = useState(0)
   const lastUnreadRef = useRef(0)
 
   function applyPayableState(r: {
@@ -160,6 +163,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { branding: b } = await api.publicBranding()
     setBranding(b)
   }, [])
+
+  const refreshPendingPayables = useCallback(async () => {
+    if (!currentUser?.permissions.includes('payables.view')) {
+      setPendingPayableRequests(0)
+      return
+    }
+    const { count } = await api.pendingPayableRequests()
+    setPendingPayableRequests(count)
+  }, [currentUser])
 
   const refreshUnreadNotifications = useCallback(async () => {
     if (!currentUser?.permissions.includes('notifications.view')) {
@@ -227,6 +239,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           .catch(() => undefined),
       )
     }
+    if (user.permissions.includes('payables.view')) {
+      tasks.push(
+        api
+          .pendingPayableRequests()
+          .then((r) => setPendingPayableRequests(r.count))
+          .catch(() => setPendingPayableRequests(0)),
+      )
+    }
     if (user.permissions.includes('notifications.view')) {
       tasks.push(
         api
@@ -291,9 +311,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (currentUser.permissions.includes('notifications.view')) {
         void refreshUnreadNotifications().catch(() => undefined)
       }
+      if (currentUser.permissions.includes('payables.view')) {
+        void refreshPendingPayables().catch(() => undefined)
+      }
     }, 60_000)
     return () => window.clearInterval(id)
-  }, [currentUser, refreshPayable, refreshSounds, refreshUnreadNotifications])
+  }, [currentUser, refreshPayable, refreshSounds, refreshUnreadNotifications, refreshPendingPayables])
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -331,6 +354,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingTotal(0)
     setPayableDueNow(0)
     setUnreadNotifications(0)
+    setPendingPayableRequests(0)
     lastUnreadRef.current = 0
     applyThemePreference('system')
   }, [])
@@ -369,8 +393,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (amount: number, method: string, receipt: File) => {
       applyPayableState(await api.selfPay(amount, method, receipt))
       await refreshUnreadNotifications().catch(() => undefined)
+      await refreshPendingPayables().catch(() => undefined)
     },
-    [refreshUnreadNotifications],
+    [refreshUnreadNotifications, refreshPendingPayables],
   )
 
   const addItem = useCallback(
@@ -431,6 +456,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pendingTotal,
       payableDueNow,
       unreadNotifications,
+      pendingPayableRequests,
       can,
       playNotifySound,
       refreshItems,
@@ -438,6 +464,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshBranding,
       refreshSounds,
       refreshUnreadNotifications,
+      refreshPendingPayables,
       login,
       signup,
       logout,
@@ -468,6 +495,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pendingTotal,
       payableDueNow,
       unreadNotifications,
+      pendingPayableRequests,
       can,
       playNotifySound,
       refreshItems,
@@ -475,6 +503,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshBranding,
       refreshSounds,
       refreshUnreadNotifications,
+      refreshPendingPayables,
       login,
       signup,
       logout,
