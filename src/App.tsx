@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext'
 import { ConfirmProvider } from './components/ConfirmModal'
 import { Layout } from './components/Layout'
 import { DocumentMeta } from './components/DocumentMeta'
+import { InstallAppButton } from './components/InstallAppButton'
 import { RequireAuth } from './components/RequireAuth'
 import { RequirePermission } from './components/RequirePermission'
 import { LoginPage } from './pages/LoginPage'
@@ -49,6 +50,7 @@ export default function App() {
       <BrowserRouter>
         <DocumentMeta />
         <BootGate>
+          <InstallAppButton />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />

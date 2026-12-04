@@ -1,8 +1,10 @@
-/* Excelorithm UI service worker — static shell cache only; /api and /uploads always hit the network. */
-const CACHE = 'excelorithm-ui-v1'
+/* BiscuitsCrumb — cache the app shell so Install app / offline open works. */
+const CACHE = 'biscuitscrumb-shell-v2'
+
+const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/', '/index.html'])))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
   self.skipWaiting()
 })
 
