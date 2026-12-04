@@ -49,6 +49,7 @@ These functions are called from the app:
 
 - `branding()` returns `appName`, `tagline`, and `logoUrl`. That name, line, and logo show on every screen, including login. Only an admin edits them.
 - `app_sounds()` returns `notificationSoundEnabled`, `notificationSoundUrl`, `paymentSoundUrl`, and `unselectedSoundUrl`. Those tones play for every signed-in user.
+- `app_currency()` returns the active currency `code`, `name`, and `symbol` for every user. Run `supabase/currency.sql` once if it is missing.
 
 Saving a new password sends the current password with it. The new password needs 8 characters, a lowercase letter, an uppercase letter, a number, and a symbol.
 

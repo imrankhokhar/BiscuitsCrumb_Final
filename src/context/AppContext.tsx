@@ -85,7 +85,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bootstrapping, setBootstrapping] = useState(true)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [items, setItems] = useState<Item[]>([])
-  const [currency, setCurrencyState] = useState('USD')
+  const [currency, setCurrencyState] = useState('PKR')
   const [currencies, setCurrencies] = useState<CurrencyOption[]>([])
   const [branding, setBranding] = useState<Branding>(defaultBranding)
   const [notificationSoundEnabled, setSoundEnabled] = useState(true)
@@ -170,6 +170,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBranding(b)
   }, [])
 
+  const refreshCurrency = useCallback(async () => {
+    const { currency: code } = await api.publicCurrency()
+    setCurrencyState(code)
+  }, [])
+
   const refreshPendingPayables = useCallback(async () => {
     if (!currentUser?.permissions.includes('payables.view')) {
       setPendingPayableRequests(0)
@@ -229,6 +234,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const tasks: Promise<unknown>[] = [
       api.publicBranding().then((r) => setBranding(r.branding)),
       refreshSounds(),
+      refreshCurrency().catch(() => undefined),
       api.currencies().then((r) => setCurrencies(r.currencies)),
     ]
     if (user.permissions.includes('items.view')) {
@@ -246,16 +252,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setPayableDueNow(0)
         }),
     )
-    if (user.permissions.includes('settings.view')) {
-      tasks.push(
-        api
-          .settings()
-          .then((r) => {
-            setCurrencyState(r.settings.currency)
-          })
-          .catch(() => undefined),
-      )
-    }
     if (user.permissions.includes('payables.view')) {
       tasks.push(
         api
@@ -279,7 +275,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       )
     }
     await Promise.all(tasks)
-  }, [applySoundSettings, refreshSounds])
+  }, [applySoundSettings, refreshCurrency, refreshSounds])
 
   useEffect(() => {
     let cancelled = false
@@ -289,7 +285,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 4000)
     ;(async () => {
       try {
-        await Promise.all([refreshBranding(), api.publicTheme().then((choice) => paintColorTheme(choice)).catch(() => undefined)])
+        await Promise.all([
+          refreshBranding(),
+          refreshCurrency().catch(() => undefined),
+          api.publicTheme().then((choice) => paintColorTheme(choice)).catch(() => undefined),
+        ])
         const { user } = await api.me()
         if (cancelled) return
         const pending = loadSessionData(user)
@@ -309,7 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cancelled = true
       window.clearTimeout(slow)
     }
-  }, [loadSessionData, refreshBranding])
+  }, [loadSessionData, refreshBranding, refreshCurrency])
 
   useEffect(() => {
     if (currentUser?.themePreference !== 'system') return
@@ -325,6 +325,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const id = window.setInterval(() => {
       void refreshPayable().catch(() => undefined)
       void refreshSounds().catch(() => undefined)
+      void refreshCurrency().catch(() => undefined)
       if (currentUser.permissions.includes('notifications.view')) {
         void refreshUnreadNotifications().catch(() => undefined)
       }
@@ -333,7 +334,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }, 60_000)
     return () => window.clearInterval(id)
-  }, [currentUser, refreshPayable, refreshSounds, refreshUnreadNotifications, refreshPendingPayables])
+  }, [currentUser, refreshPayable, refreshSounds, refreshCurrency, refreshUnreadNotifications, refreshPendingPayables])
 
   const login = useCallback(
     async (email: string, password: string) => {

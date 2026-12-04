@@ -559,6 +559,24 @@ export const api = {
     return loadSounds()
   },
 
+  /** Active currency code. Setting also stores the SMTP password, so this uses app_currency(). */
+  async publicCurrency() {
+    const rpc = await supabase.rpc('app_currency')
+    const row = (Array.isArray(rpc.data) ? rpc.data[0] : rpc.data) as Db | null
+    if (!rpc.error && row && text(row.code)) {
+      return { currency: text(row.code) }
+    }
+    const missing =
+      rpc.error?.code === 'PGRST202' || /schema cache|could not find the function/i.test(rpc.error?.message ?? '')
+    if (rpc.error && !missing) throw new Error(rpc.error.message)
+    try {
+      const settings = await toSettings(await loadSetting())
+      return { currency: settings.currency }
+    } catch {
+      return { currency: 'PKR' }
+    }
+  },
+
   async publicTheme(): Promise<ColorChoice> {
     const rpc = await supabase.rpc('app_theme')
     const missing = rpc.error?.code === 'PGRST202' || /could not find the function/i.test(rpc.error?.message ?? '')
