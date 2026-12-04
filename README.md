@@ -6,7 +6,7 @@ React app. Sign-in, data, and files all live in Supabase. The browser talks to S
 
 ```bat
 npm install
-npm run dev:ui
+npm run dev
 ```
 
 Open http://localhost:5173
