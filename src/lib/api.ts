@@ -346,6 +346,11 @@ function payableState(account: Db | null, pending: Db[]) {
   }
 }
 
+function senderEmail(message: string) {
+  const line = message.split('\n', 1)[0] ?? ''
+  return line.match(/\(([^)]+)\)\s*$/)?.[1]?.trim() ?? ''
+}
+
 async function notify(userId: string, type: string, title: string, message: string) {
   const { error } = await supabase.from('Notifications').insert({
     userId,
@@ -1078,6 +1083,92 @@ export const api = {
         payable: round2(balance.get(String(user.id)) ?? 0),
       }))
     return { users: list }
+  },
+
+  async sendToAdmin(kind: 'feedback' | 'email', subject: string, message: string) {
+    const textBody = message.trim()
+    const textSubject = (kind === 'feedback' ? 'Feedback' : subject).trim()
+    if (!textBody || !textSubject) throw new Error('Write a message first.')
+    if (textBody.length > 4000) throw new Error('Message is too long.')
+    await requireUserId()
+    const rpc = await supabase.rpc('send_to_admins', { kind, subject: textSubject, message: textBody })
+    if (!rpc.error) return { ok: true as const }
+    const missing =
+      rpc.error.code === 'PGRST202' || /schema cache|could not find the function/i.test(rpc.error.message)
+    if (!missing) throw new Error(rpc.error.message)
+    const me = await loadUser(await requireUserId())
+    const roles = await supabase.from('Roles').select('id').ilike('code', 'admin')
+    raise(roles.error)
+    const roleIds = (roles.data ?? []).map((role) => String(role.id))
+    if (!roleIds.length) throw new Error('Run supabase/feedback.sql once in the Supabase SQL editor, then try again.')
+    const admins = await supabase
+      .from('Users')
+      .select('id,email')
+      .in('roleId', roleIds)
+      .eq('isActive', true)
+    raise(admins.error)
+    const recipients = (admins.data ?? []) as Db[]
+    if (!recipients.length) throw new Error('Run supabase/feedback.sql once in the Supabase SQL editor, then try again.')
+    const note = `${me.name} (${me.email})\n\n${textBody}`
+    const notices = await Promise.all(
+      recipients.map((admin) =>
+        notify(
+          String(admin.id),
+          kind === 'feedback' ? 'feedback' : 'user_email',
+          kind === 'feedback' ? 'Feedback received' : textSubject,
+          note,
+        )
+          .then(() => true)
+          .catch(() => false),
+      ),
+    )
+    if (kind === 'email') {
+      const now = nowIso()
+      const saved = await supabase.from('EmailMessage').insert(
+        recipients.map((admin) => ({
+          toUserId: String(admin.id),
+          toEmail: String(admin.email),
+          fromEmail: me.email,
+          subject: textSubject,
+          body: textBody,
+          status: 'saved',
+          errorMessage: '',
+          sentByUserId: me.id,
+          sentAt: now,
+          createdAt: now,
+        })),
+      )
+      if (saved.error && !notices.some(Boolean)) throw new Error(saved.error.message)
+    } else if (!notices.some(Boolean)) {
+      throw new Error('Could not send feedback.')
+    }
+    return { ok: true as const }
+  },
+
+  async replyToNotification(id: string, message: string) {
+    const textBody = message.trim()
+    if (!textBody) throw new Error('Write a reply first.')
+    if (textBody.length > 4000) throw new Error('Message is too long.')
+    await requireUserId()
+    const rpc = await supabase.rpc('reply_to_user', { notification_id: id, message: textBody })
+    if (!rpc.error) return { ok: true as const }
+    const missing =
+      rpc.error.code === 'PGRST202' || /schema cache|could not find the function/i.test(rpc.error.message)
+    if (!missing) throw new Error(rpc.error.message)
+    const note = await supabase.from('Notifications').select('id,type,message').eq('id', id).maybeSingle()
+    raise(note.error)
+    if (!note.data) throw new Error('Message not found')
+    if (note.data.type !== 'feedback' && note.data.type !== 'user_email') {
+      throw new Error('This message cannot be answered here')
+    }
+    const sender = senderEmail(String(note.data.message))
+    if (!sender) throw new Error('Could not find the sender')
+    const user = await supabase.from('Users').select('id').ilike('email', sender).maybeSingle()
+    raise(user.error)
+    if (!user.data) throw new Error('That user is no longer available')
+    const me = await loadUser(await requireUserId())
+    await notify(String(user.data.id), 'admin_reply', `Reply from ${me.name}`, textBody)
+    return { ok: true as const }
   },
 
   async emailLogs() {

@@ -17,6 +17,10 @@ export function NotificationsPage() {
   const [rows, setRows] = useState<AppNotification[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [replyId, setReplyId] = useState<string | null>(null)
+  const [reply, setReply] = useState('')
+  const [replyNote, setReplyNote] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
 
   const load = useCallback(async () => {
     const { notifications } = await api.notifications()
@@ -47,13 +51,29 @@ export function NotificationsPage() {
     }
   }
 
+  async function sendReply(id: string) {
+    setSending(true)
+    setError(null)
+    setReplyNote(null)
+    try {
+      await api.replyToNotification(id, reply)
+      setReply('')
+      setReplyId(null)
+      setReplyNote('Reply sent. The user will see it in Notifications.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send the reply')
+    } finally {
+      setSending(false)
+    }
+  }
+
   const unread = rows.filter((n) => !n.isRead).length
 
   return (
     <section className="module-panel">
       <PageHeader
         title="Notifications"
-        description="Payment alerts and account updates."
+        description="Payment alerts, feedback, and replies."
         actions={
           unread > 0 ? (
             <button
@@ -69,6 +89,7 @@ export function NotificationsPage() {
       />
 
       {error && <p className="error">{error}</p>}
+      {replyNote && <p className="success">{replyNote}</p>}
 
       {rows.length === 0 ? (
         <p className="empty">No notifications yet.</p>
@@ -80,6 +101,49 @@ export function NotificationsPage() {
                 <strong>{n.title}</strong>
                 <p>{n.message}</p>
                 <span className="muted">{formatWhen(n.createdAt)}</span>
+                {(n.type === 'feedback' || n.type === 'user_email') &&
+                  (replyId === n.id ? (
+                    <form
+                      className="notification-reply"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        void sendReply(n.id)
+                      }}
+                    >
+                      <label>
+                        Reply
+                        <textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} required />
+                      </label>
+                      <div className="notification-reply-actions">
+                        <button type="submit" className="btn primary sm" disabled={sending}>
+                          {sending ? 'Sending…' : 'Send reply'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          disabled={sending}
+                          onClick={() => {
+                            setReplyId(null)
+                            setReply('')
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => {
+                        setReplyId(n.id)
+                        setReply('')
+                        setReplyNote(null)
+                      }}
+                    >
+                      Reply
+                    </button>
+                  ))}
               </div>
               {!n.isRead && (
                 <button type="button" className="btn ghost sm" onClick={() => void markOne(n.id)}>

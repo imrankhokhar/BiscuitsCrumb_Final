@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { UserMenu } from './UserMenu'
+import { FeedbackButton } from './FeedbackButton'
 import {
   IconBell,
   IconBox,
@@ -18,7 +19,7 @@ const MENU: {
   to: string
   label: string
   end?: boolean
-  permission: string
+  permission?: string
   Icon: ComponentType<{ className?: string }>
   badgeKey?: 'notifications' | 'payables'
 }[] = [
@@ -68,7 +69,7 @@ export function Layout() {
 
   if (!currentUser) return null
 
-  const links = MENU.filter((m) => can(m.permission))
+  const links = MENU.filter((m) => !m.permission || can(m.permission))
   const moduleClass = moduleSurfaceClass(location.pathname)
 
   return (
@@ -137,6 +138,7 @@ export function Layout() {
         <main className={`main ${moduleClass}`}>
           <Outlet />
         </main>
+        <FeedbackButton />
       </div>
     </div>
   )
