@@ -56,7 +56,7 @@ export function SignupPage() {
         <div className="auth-form-card auth-form-card-solo">
           <header className="auth-card-head">
             <p className="auth-signup-kicker">New account</p>
-            <h2>Create account</h2>
+            <h2>Create Account</h2>
             <p className="auth-form-lead">
               Join <strong>{branding.appName}</strong> to pick treats and track your payable.
             </p>
