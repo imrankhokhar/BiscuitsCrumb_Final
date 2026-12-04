@@ -405,7 +405,7 @@ export function PayablesPage() {
             ))}
             {selected.paymentMethod && rowPending(selected).length === 0 && (
               <p className="due-line">
-                Last payment app: <strong>{selected.paymentMethod}</strong>
+                Last payment method: <strong>{selected.paymentMethod}</strong>
               </p>
             )}
             {selected.receiptUrl && (

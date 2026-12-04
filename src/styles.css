@@ -2598,7 +2598,75 @@ tbody tr:hover td {
 }
 
 .pay-modal {
-  width: min(460px, 100%);
+  width: min(440px, 100%);
+  padding: 1.35rem 1.3rem 1.2rem;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.pay-modal-head {
+  align-items: flex-start;
+  margin-bottom: 1.15rem;
+}
+
+.pay-kicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.pay-modal-head h2 {
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.pay-step {
+  animation: pay-step-in 0.35s ease both;
+}
+
+@keyframes pay-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pay-amount-hero {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  text-align: center;
+  padding: 1.35rem 1rem 1.25rem;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  background:
+    radial-gradient(90% 80% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    color-mix(in srgb, var(--bg-2) 70%, transparent);
+  margin-bottom: 1rem;
+}
+
+.pay-amount-label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.pay-amount-value {
+  font-family: var(--display);
+  font-size: clamp(1.85rem, 6vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--text);
 }
 
 .pay-mode-row {
@@ -2608,6 +2676,15 @@ tbody tr:hover td {
   margin: 0.95rem 0 1rem;
 }
 
+.pay-modal .pay-segment {
+  margin: 0 0 0.95rem;
+  padding: 0.3rem;
+  gap: 0.3rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
+  background: color-mix(in srgb, var(--bg-2) 55%, transparent);
+}
+
 .pay-mode-btn {
   width: 100%;
   justify-content: center;
@@ -2615,35 +2692,38 @@ tbody tr:hover td {
   white-space: nowrap;
 }
 
-.bank-app-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin: 0.85rem 0 1.1rem;
+.pay-modal .pay-segment .pay-mode-btn {
+  min-height: 2.35rem;
+  border-radius: 11px;
+  box-shadow: none;
 }
 
-.bank-app-btn {
-  appearance: none;
-  border: 1px solid var(--line);
-  background: var(--bg-2);
-  color: var(--text);
-  border-radius: var(--radius-sm);
-  padding: 0.9rem 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+.pay-custom-amount {
+  margin-bottom: 0.35rem;
 }
 
-.bank-app-btn:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+.pay-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
+  background: color-mix(in srgb, var(--bg-2) 60%, transparent);
 }
 
-.bank-app-btn.is-selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent);
+.pay-summary span {
+  color: var(--text-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.pay-summary strong {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
 }
 
 .feedback-launch {
@@ -2673,22 +2753,29 @@ tbody tr:hover td {
 .receipt-upload {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  margin: 0.25rem 0 0.85rem;
+  gap: 0.85rem;
+  margin: 0;
 }
 
 .pay-till {
   width: 100%;
-  max-height: 420px;
+  max-height: 360px;
   object-fit: contain;
   object-position: top;
-  border-radius: var(--radius-sm);
+  border-radius: 18px;
   background: color-mix(in srgb, var(--accent) 30%, #0c1014);
 }
 
+.pay-qr-stage {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+
 .pay-qr-card {
-  padding: 1.15rem;
-  border-radius: 28px;
+  width: 100%;
+  padding: 1.2rem;
+  border-radius: 24px;
   background:
     radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%),
     linear-gradient(
@@ -2696,7 +2783,19 @@ tbody tr:hover td {
       color-mix(in srgb, var(--accent) 34%, #10141a),
       color-mix(in srgb, var(--accent) 22%, #07090c)
     );
-  box-shadow: 0 18px 36px color-mix(in srgb, var(--accent) 30%, rgba(0, 0, 0, 0.4));
+  box-shadow: 0 18px 36px color-mix(in srgb, var(--accent) 28%, rgba(0, 0, 0, 0.38));
+  animation: pay-qr-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pay-qr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 [data-theme='light'] .pay-qr-card {
@@ -2710,30 +2809,76 @@ tbody tr:hover td {
 }
 
 .pay-qr-plate {
-  padding: 0.7rem;
-  border-radius: 20px;
-  background: #fbf7f0;
+  padding: 0.85rem;
+  border-radius: 18px;
+  background: #fff;
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--accent-2) 80%, white),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, white),
     0 10px 22px rgba(0, 0, 0, 0.16);
 }
 
 .pay-qr {
   display: block;
-  width: min(100%, 280px);
+  width: min(100%, 248px);
   height: auto;
   margin: 0 auto;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fff;
+}
+
+.pay-receipt-field {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.95rem 1rem;
+  border-radius: 16px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--bg-2) 58%, transparent);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pay-receipt-field:hover,
+.pay-receipt-field.has-file {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.pay-receipt-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pay-receipt-copy {
+  font-size: 0.82rem;
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pay-receipt-field input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .receipt-preview {
   width: 100%;
-  max-height: 180px;
+  max-height: 160px;
   object-fit: contain;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line));
   background: var(--bg-2);
+  padding: 0.35rem;
 }
 
 .receipt-full {
@@ -3701,18 +3846,6 @@ tbody tr:hover td {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 16px 36px rgba(0, 0, 0, 0.32);
-}
-
-[data-theme='dark'] .bank-app-btn {
-  background: rgba(15, 18, 24, 0.95);
-  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-[data-theme='dark'] .bank-app-btn:hover,
-[data-theme='dark'] .bank-app-btn.is-selected {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 [data-theme='dark'] .item-stepper {

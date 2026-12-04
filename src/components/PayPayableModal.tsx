@@ -6,16 +6,9 @@ import { activeColorChoice, colorsFor, qrModuleColor } from '../lib/colorThemes'
 import type { CurrencyOption } from '../types'
 
 const PAYMENT_TILL_URL = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/company-assets/logo/biscuitscrumb-pay.png`
+const PAYMENT_METHOD = 'QR payment'
 
-const BANKING_APPS = [
-  { id: 'jazzcash', label: 'JazzCash' },
-  { id: 'easypaisa', label: 'EasyPaisa' },
-  { id: 'bank', label: 'Bank transfer' },
-  { id: 'paypal', label: 'PayPal' },
-  { id: 'card', label: 'Debit / Credit card' },
-] as const
-
-type Step = 'amount' | 'apps'
+type Step = 'amount' | 'pay'
 
 type Props = {
   open: boolean
@@ -37,7 +30,6 @@ export function PayPayableModal({
   const [step, setStep] = useState<Step>('amount')
   const [mode, setMode] = useState<'full' | 'custom'>('full')
   const [customAmount, setCustomAmount] = useState('')
-  const [method, setMethod] = useState('')
   const [receipt, setReceipt] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +42,6 @@ export function PayPayableModal({
     setStep('amount')
     setMode('full')
     setCustomAmount(balance > 0 ? String(balance) : '')
-    setMethod('')
     setReceipt(null)
     setReceiptPreview(null)
     setError(null)
@@ -91,7 +82,7 @@ export function PayPayableModal({
   }, [])
 
   useEffect(() => {
-    if (!open || step !== 'apps' || currency.toUpperCase() !== 'PKR' || !(payAmount > 0)) {
+    if (!open || step !== 'pay' || currency.toUpperCase() !== 'PKR' || !(payAmount > 0)) {
       setQrUrl(null)
       return
     }
@@ -115,7 +106,8 @@ export function PayPayableModal({
 
   if (!open) return null
 
-  const canConfirm = Boolean(method && receipt) && !busy
+  const canConfirm = Boolean(receipt) && !busy
+  const amountLabel = formatMoney(payAmount > 0 ? payAmount : balance, currency, currencies)
 
   function goPayNow() {
     setError(null)
@@ -131,22 +123,15 @@ export function PayPayableModal({
       setError('Amount cannot exceed your payable balance.')
       return
     }
-    setStep('apps')
-  }
-
-  function selectMethod(id: string) {
-    setMethod(id)
-    setReceipt(null)
-    setError(null)
+    setStep('pay')
   }
 
   async function confirmPay() {
-    const app = BANKING_APPS.find((a) => a.id === method)
-    if (!app || !receipt) return
+    if (!receipt) return
     setBusy(true)
     setError(null)
     try {
-      await onPay(payAmount, app.label, receipt)
+      await onPay(payAmount, PAYMENT_METHOD, receipt)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Payment failed')
@@ -164,44 +149,47 @@ export function PayPayableModal({
       }}
     >
       <div
-        className="modal pay-modal"
+        className={`modal pay-modal pay-modal-${step}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pay-modal-title"
       >
-        <div className="modal-head">
-          <h2 id="pay-modal-title">{step === 'amount' ? 'Pay your balance' : 'Choose payment app'}</h2>
+        <div className="modal-head pay-modal-head">
+          <div>
+            <p className="pay-kicker">{step === 'amount' ? 'Payable' : 'QR payment'}</p>
+            <h2 id="pay-modal-title">{step === 'amount' ? 'Pay your balance' : 'Scan and pay'}</h2>
+          </div>
           <button type="button" className="btn ghost sm" onClick={onClose} disabled={busy}>
             Close
           </button>
         </div>
 
         {step === 'amount' ? (
-          <>
-            <p className="due-line">
-              Amount to pay:{' '}
-              <strong>{formatMoney(balance, currency, currencies)}</strong>
-            </p>
+          <div className="pay-step pay-step-amount">
+            <div className="pay-amount-hero">
+              <span className="pay-amount-label">Due now</span>
+              <strong className="pay-amount-value">{formatMoney(balance, currency, currencies)}</strong>
+            </div>
 
-            <div className="pay-mode-row">
+            <div className="pay-mode-row pay-segment">
               <button
                 type="button"
                 className={`btn pay-mode-btn ${mode === 'full' ? 'primary' : 'ghost'}`}
                 onClick={() => setMode('full')}
               >
-                Pay full amount
+                Full amount
               </button>
               <button
                 type="button"
                 className={`btn pay-mode-btn ${mode === 'custom' ? 'primary' : 'ghost'}`}
                 onClick={() => setMode('custom')}
               >
-                Custom amount
+                Custom
               </button>
             </div>
 
             {mode === 'custom' && (
-              <label>
+              <label className="pay-custom-amount">
                 Amount to pay
                 <input
                   type="number"
@@ -222,57 +210,48 @@ export function PayPayableModal({
                 Cancel
               </button>
               <button type="button" className="btn primary" onClick={goPayNow} disabled={balance <= 0}>
-                Pay now
+                Continue
               </button>
             </div>
-          </>
+          </div>
         ) : (
-          <>
-            <p className="muted">
-              Paying {formatMoney(payAmount, currency, currencies)} via:
-            </p>
-            <div className="bank-app-grid">
-              {BANKING_APPS.map((app) => (
-                <button
-                  key={app.id}
-                  type="button"
-                  className={`bank-app-btn ${method === app.id ? 'is-selected' : ''}`}
-                  onClick={() => selectMethod(app.id)}
-                >
-                  {app.label}
-                </button>
-              ))}
+          <div className="pay-step pay-step-qr">
+            <div className="pay-summary">
+              <span>Paying</span>
+              <strong>{amountLabel}</strong>
             </div>
 
-            {method && (
-              <div className="receipt-upload">
-                {qrUrl ? (
-                  <>
-                    <div className="pay-qr-card">
-                      <div className="pay-qr-plate">
-                        <img src={qrUrl} alt="Payment QR" className="pay-qr" />
-                      </div>
+            <div className="receipt-upload">
+              {qrUrl ? (
+                <div className="pay-qr-stage">
+                  <div className="pay-qr-card">
+                    <div className="pay-qr-plate">
+                      <img src={qrUrl} alt="Payment QR" className="pay-qr" />
                     </div>
-                    <p className="muted">
-                      Scan this code. {formatMoney(payAmount, currency, currencies)} is included for the app to fill in.
-                    </p>
-                  </>
-                ) : (
-                  <img src={PAYMENT_TILL_URL} alt="BiscuitsCrumb payment code" className="pay-till" />
-                )}
-                <label>
-                  Upload payment proof (screenshot / image)
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {receiptPreview && (
-                  <img src={receiptPreview} alt="Payment proof preview" className="receipt-preview" />
-                )}
-              </div>
-            )}
+                  </div>
+                </div>
+              ) : (
+                <img src={PAYMENT_TILL_URL} alt="BiscuitsCrumb payment code" className="pay-till" />
+              )}
+
+              <label className={`pay-receipt-field${receipt ? ' has-file' : ''}`}>
+                <span className="pay-receipt-title">
+                  {receipt ? 'Proof attached' : 'Upload payment proof'}
+                </span>
+                <span className="pay-receipt-copy">
+                  {receipt ? receipt.name : 'Screenshot or image from your payment app'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
+                />
+              </label>
+
+              {receiptPreview && (
+                <img src={receiptPreview} alt="Payment proof preview" className="receipt-preview" />
+              )}
+            </div>
 
             {error && <p className="error">{error}</p>}
             <div className="modal-footer">
@@ -282,7 +261,6 @@ export function PayPayableModal({
                 disabled={busy}
                 onClick={() => {
                   setError(null)
-                  setMethod('')
                   setReceipt(null)
                   setStep('amount')
                 }}
@@ -295,10 +273,10 @@ export function PayPayableModal({
                 disabled={!canConfirm}
                 onClick={() => void confirmPay()}
               >
-                {busy ? 'Processing…' : 'Confirm payment'}
+                {busy ? 'Sending…' : 'Confirm payment'}
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
