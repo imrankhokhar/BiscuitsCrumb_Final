@@ -178,9 +178,11 @@ export interface AppSettings {
   notificationSoundUrl: string
   paymentSoundUrl: string
   unselectSoundUrl: string
+  feedbackSoundUrl: string
+  rejectionSoundUrl: string
 }
 
-export type NotifySoundKind = 'item' | 'payment' | 'unselect'
+export type NotifySoundKind = 'item' | 'payment' | 'unselect' | 'feedback' | 'rejection'
 
 export interface AppNotification {
   id: string

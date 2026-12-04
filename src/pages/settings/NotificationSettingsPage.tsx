@@ -11,9 +11,13 @@ export function NotificationSettingsPage() {
   const [itemSoundFile, setItemSoundFile] = useState<File | null>(null)
   const [paymentSoundFile, setPaymentSoundFile] = useState<File | null>(null)
   const [unselectSoundFile, setUnselectSoundFile] = useState<File | null>(null)
+  const [feedbackSoundFile, setFeedbackSoundFile] = useState<File | null>(null)
+  const [rejectionSoundFile, setRejectionSoundFile] = useState<File | null>(null)
   const [itemSoundUrl, setItemSoundUrl] = useState('')
   const [paymentSoundUrl, setPaymentSoundUrl] = useState('')
   const [unselectSoundUrl, setUnselectSoundUrl] = useState('')
+  const [feedbackSoundUrl, setFeedbackSoundUrl] = useState('')
+  const [rejectionSoundUrl, setRejectionSoundUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -23,6 +27,8 @@ export function NotificationSettingsPage() {
       setItemSoundUrl(r.settings.notificationSoundUrl)
       setPaymentSoundUrl(r.settings.paymentSoundUrl)
       setUnselectSoundUrl(r.settings.unselectSoundUrl ?? '')
+      setFeedbackSoundUrl(r.settings.feedbackSoundUrl ?? '')
+      setRejectionSoundUrl(r.settings.rejectionSoundUrl ?? '')
     })
   }, [])
 
@@ -36,6 +42,8 @@ export function NotificationSettingsPage() {
       if (itemSoundFile) form.set('sound', itemSoundFile)
       if (paymentSoundFile) form.set('paymentSound', paymentSoundFile)
       if (unselectSoundFile) form.set('unselectSound', unselectSoundFile)
+      if (feedbackSoundFile) form.set('feedbackSound', feedbackSoundFile)
+      if (rejectionSoundFile) form.set('rejectionSound', rejectionSoundFile)
       await api.setNotifications(form)
       await refreshSounds()
       navigate('/settings')
@@ -52,7 +60,7 @@ export function NotificationSettingsPage() {
       <div className="page-header">
         <h1>Notification sounds</h1>
         <p className="page-desc">
-          Separate tones for item charge, unselect, and payment received alerts.
+          Separate tones for item charge, unselect, payment, feedback, and a rejected payment.
         </p>
       </div>
       <form className="panel stack" onSubmit={(e) => void onSubmit(e)}>
@@ -107,6 +115,36 @@ export function NotificationSettingsPage() {
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={() => playNotifySound('payment')}>
             Test payment sound
+          </button>
+        </div>
+
+        <label>
+          Feedback received sound
+          <input
+            type="file"
+            accept="audio/*"
+            onChange={(e) => setFeedbackSoundFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        {feedbackSoundUrl && <p className="muted">Current: {feedbackSoundUrl}</p>}
+        <div className="row-actions">
+          <button type="button" className="btn ghost" onClick={() => playNotifySound('feedback')}>
+            Test feedback sound
+          </button>
+        </div>
+
+        <label>
+          Payment rejected sound
+          <input
+            type="file"
+            accept="audio/*"
+            onChange={(e) => setRejectionSoundFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        {rejectionSoundUrl && <p className="muted">Current: {rejectionSoundUrl}</p>}
+        <div className="row-actions">
+          <button type="button" className="btn ghost" onClick={() => playNotifySound('rejection')}>
+            Test rejected sound
           </button>
         </div>
 

@@ -146,6 +146,8 @@ type AppSounds = {
   notificationSoundUrl: string
   paymentSoundUrl: string
   unselectSoundUrl: string
+  feedbackSoundUrl: string
+  rejectionSoundUrl: string
 }
 
 function soundsFrom(row: Db): AppSounds {
@@ -154,6 +156,8 @@ function soundsFrom(row: Db): AppSounds {
     notificationSoundUrl: text(row.notificationSoundUrl),
     paymentSoundUrl: text(row.paymentSoundUrl),
     unselectSoundUrl: text(row.unselectedSoundUrl),
+    feedbackSoundUrl: text(row.feedbackSoundUrl),
+    rejectionSoundUrl: text(row.rejectionSoundUrl),
   }
 }
 
@@ -220,6 +224,8 @@ async function toSettings(setting: Db | null): Promise<AppSettings> {
     notificationSoundUrl: text(setting?.notificationSoundUrl),
     paymentSoundUrl: text(setting?.paymentSoundUrl),
     unselectSoundUrl: text(setting?.unselectedSoundUrl),
+    feedbackSoundUrl: text(setting?.feedbackSoundUrl),
+    rejectionSoundUrl: text(setting?.rejectionSoundUrl),
   }
 }
 
@@ -941,6 +947,35 @@ export const api = {
     return { unreadCount: count ?? 0 }
   },
 
+  async latestUnreadType() {
+    const userId = await requireUserId()
+    const { data, error } = await supabase
+      .from('Notifications')
+      .select('type')
+      .eq('userId', userId)
+      .eq('isRead', false)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    raise(error)
+    return { type: data ? String(data.type) : '' }
+  },
+
+  async deleteNotifications(ids: string[]) {
+    const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
+    if (!unique.length) return { ok: true as const }
+    const me = await loadUser(await requireUserId())
+    if (me.role !== 'admin') throw new Error('Only an admin can delete notifications')
+    const rpc = await supabase.rpc('delete_my_notifications', { ids: unique })
+    if (!rpc.error) return { ok: true as const }
+    const missing =
+      rpc.error.code === 'PGRST202' || /schema cache|could not find the function/i.test(rpc.error.message)
+    if (!missing) throw new Error(rpc.error.message)
+    const { error } = await supabase.from('Notifications').delete().in('id', unique).eq('userId', me.id)
+    raise(error)
+    return { ok: true as const }
+  },
+
   async markNotificationRead(id: string) {
     const { error } = await supabase.from('Notifications').update({ isRead: true }).eq('id', id)
     raise(error)
@@ -1011,9 +1046,13 @@ export const api = {
     const sound = formFile(form, 'sound')
     const payment = formFile(form, 'paymentSound')
     const unselect = formFile(form, 'unselectSound')
+    const feedback = formFile(form, 'feedbackSound')
+    const rejection = formFile(form, 'rejectionSound')
     if (sound) patch.notificationSoundUrl = await uploadFile(COMPANY_ASSETS_BUCKET, sound, 'sounds')
     if (payment) patch.paymentSoundUrl = await uploadFile(COMPANY_ASSETS_BUCKET, payment, 'sounds')
     if (unselect) patch.unselectedSoundUrl = await uploadFile(COMPANY_ASSETS_BUCKET, unselect, 'sounds')
+    if (feedback) patch.feedbackSoundUrl = await uploadFile(COMPANY_ASSETS_BUCKET, feedback, 'sounds')
+    if (rejection) patch.rejectionSoundUrl = await uploadFile(COMPANY_ASSETS_BUCKET, rejection, 'sounds')
     const saved = await saveSetting(patch)
     return { settings: await toSettings(saved) }
   },

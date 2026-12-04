@@ -92,6 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [notificationSoundUrl, setSoundUrl] = useState('')
   const [paymentSoundUrl, setPaymentSoundUrl] = useState('')
   const [unselectSoundUrl, setUnselectSoundUrl] = useState('')
+  const [feedbackSoundUrl, setFeedbackSoundUrl] = useState('')
+  const [rejectionSoundUrl, setRejectionSoundUrl] = useState('')
   const [myPayable, setMyPayable] = useState(0)
   const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(null)
   const [pendingPayments, setPendingPayments] = useState<PendingPayment[]>([])
@@ -134,20 +136,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? paymentSoundUrl
             : kind === 'unselect'
               ? unselectSoundUrl
-              : notificationSoundUrl
+              : kind === 'feedback'
+                ? feedbackSoundUrl
+                : kind === 'rejection'
+                  ? rejectionSoundUrl
+                  : notificationSoundUrl
         if (url) {
           const audio = new Audio(url)
           void audio.play()
           return
         }
         const fallback =
-          kind === 'payment' ? 660 : kind === 'unselect' ? 440 : 880
-        beep(fallback, kind === 'payment' ? 0.18 : 0.12)
+          kind === 'payment' ? 660 : kind === 'unselect' ? 440 : kind === 'feedback' ? 520 : kind === 'rejection' ? 220 : 880
+        beep(fallback, kind === 'payment' || kind === 'rejection' ? 0.18 : 0.12)
       } catch {
         /* ignore */
       }
     },
-    [notificationSoundEnabled, notificationSoundUrl, paymentSoundUrl, unselectSoundUrl],
+    [notificationSoundEnabled, notificationSoundUrl, paymentSoundUrl, unselectSoundUrl, feedbackSoundUrl, rejectionSoundUrl],
   )
 
   const refreshItems = useCallback(async () => {
@@ -180,7 +186,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     const { unreadCount } = await api.unreadNotifications()
     if (unreadCount > lastUnreadRef.current) {
-      playNotifySound('payment')
+      const { type } = await api.latestUnreadType().catch(() => ({ type: '' }))
+      const kind =
+        type === 'feedback' || type === 'user_email'
+          ? 'feedback'
+          : type === 'payment_rejected'
+            ? 'rejection'
+            : 'payment'
+      playNotifySound(kind)
     }
     lastUnreadRef.current = unreadCount
     setUnreadNotifications(unreadCount)
@@ -192,11 +205,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notificationSoundUrl: string
       paymentSoundUrl: string
       unselectSoundUrl?: string
+      feedbackSoundUrl?: string
+      rejectionSoundUrl?: string
     }) => {
       setSoundEnabled(s.notificationSoundEnabled)
       setSoundUrl(s.notificationSoundUrl)
       setPaymentSoundUrl(s.paymentSoundUrl ?? '')
       setUnselectSoundUrl(s.unselectSoundUrl ?? '')
+      setFeedbackSoundUrl(s.feedbackSoundUrl ?? '')
+      setRejectionSoundUrl(s.rejectionSoundUrl ?? '')
     },
     [],
   )
