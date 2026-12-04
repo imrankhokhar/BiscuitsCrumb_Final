@@ -387,11 +387,31 @@ async function managedUser(id: string): Promise<ManagedUser> {
   }
 }
 
-async function writeProfile(id: string, name: string, email: string, roleId: string, isActive: boolean) {
+function cleanIdentity(name: string, email: string) {
   const { first, last } = splitName(name)
+  const address = email.trim()
+  if (!first) throw new Error('Full name is required')
+  if (!address) throw new Error('Email address is required')
+  return { first, last, email: address }
+}
+
+async function writeProfile(
+  id: string,
+  name: string,
+  email: string,
+  roleId: string,
+  isActive: boolean,
+  names?: { first: string; last: string },
+) {
+  const identity = names
+    ? { first: names.first.trim(), last: names.last.trim(), email: email.trim() }
+    : cleanIdentity(name, email)
+  if (!identity.first) throw new Error(names ? 'First name is required' : 'Full name is required')
+  if (!identity.email) throw new Error('Email address is required')
+  const { first, last, email: address } = identity
   const updated = await supabase
     .from('Users')
-    .update({ firstname: first, lastname: last, email, roleId, isActive })
+    .update({ firstname: first, lastname: last, email: address, roleId, isActive })
     .eq('id', id)
     .select('id')
   raise(updated.error)
@@ -400,7 +420,7 @@ async function writeProfile(id: string, name: string, email: string, roleId: str
     id,
     firstname: first,
     lastname: last,
-    email,
+    email: address,
     roleId,
     themePreference: 'system',
     avatarUrl: '',
@@ -412,12 +432,12 @@ async function writeProfile(id: string, name: string, email: string, roleId: str
 
 /** Insert as the signed-in admin. Update only if a signup trigger already created the row. */
 async function insertProfile(id: string, name: string, email: string, roleId: string, isActive: boolean) {
-  const { first, last } = splitName(name)
+  const { first, last, email: address } = cleanIdentity(name, email)
   const inserted = await supabase.from('Users').insert({
     id,
     firstname: first,
     lastname: last,
-    email,
+    email: address,
     roleId,
     themePreference: 'system',
     avatarUrl: '',
@@ -429,7 +449,7 @@ async function insertProfile(id: string, name: string, email: string, roleId: st
   if (!duplicate) throw new Error(inserted.error.message)
   const updated = await supabase
     .from('Users')
-    .update({ firstname: first, lastname: last, email, roleId, isActive })
+    .update({ firstname: first, lastname: last, email: address, roleId, isActive })
     .eq('id', id)
   raise(updated.error)
 }
@@ -464,8 +484,14 @@ export const api = {
     return { user: await loadUser(data.user.id) }
   },
 
-  async signup(name: string, email: string, password: string) {
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
+  async signup(firstName: string, lastName: string, email: string, password: string) {
+    const first = firstName.trim()
+    const last = lastName.trim()
+    const address = email.trim()
+    if (!first) throw new Error('First name is required')
+    if (!address) throw new Error('Email address is required')
+    if (!password.trim()) throw new Error('Password is required')
+    const { data, error } = await supabase.auth.signUp({ email: address, password })
     if (error) throw new Error(error.message)
     if (!data.user || !data.session) throw new Error('Check your email to confirm the account')
     rememberSession(data.session.access_token)
@@ -473,7 +499,7 @@ export const api = {
     raise(roles.error)
     const userRole = (roles.data ?? []).find((row) => String(row.code).toLowerCase() === 'user')
     if (!userRole) throw new Error('User role missing')
-    await writeProfile(data.user.id, name, data.user.email ?? email.trim(), String(userRole.id), true)
+    await writeProfile(data.user.id, first, data.user.email ?? address, String(userRole.id), true, { first, last })
     return { user: await loadUser(data.user.id) }
   },
 
@@ -511,6 +537,7 @@ export const api = {
     const current = await loadUser(id)
     const first = formText(form, 'firstName').trim()
     const last = formText(form, 'lastName').trim()
+    if (!first) throw new Error('First name is required')
     const avatar = formFile(form, 'avatar')
     const patch: Db = {
       firstname: first,
@@ -1379,9 +1406,15 @@ export const api = {
     const { data: adminSession } = await supabase.auth.getSession()
     const adminToken = adminSession.session?.access_token
     if (adminToken) rememberSession(adminToken)
+    const fullName = body.name.trim()
+    const address = body.email.trim()
+    if (!fullName) throw new Error('Full name is required')
+    if (!address) throw new Error('Email address is required')
+    if (!body.password.trim()) throw new Error('Password is required')
+    if (!body.roleId.trim()) throw new Error('Role is required')
     const client = signupClient()
     const { data, error } = await client.auth.signUp({
-      email: body.email.trim(),
+      email: address,
       password: body.password,
     })
     if (error) throw new Error(error.message)
@@ -1389,8 +1422,8 @@ export const api = {
     if (adminToken) rememberSession(adminToken)
     await insertProfile(
       data.user.id,
-      body.name,
-      data.user.email ?? body.email.trim(),
+      fullName,
+      data.user.email ?? address,
       body.roleId,
       body.isActive ?? true,
     )

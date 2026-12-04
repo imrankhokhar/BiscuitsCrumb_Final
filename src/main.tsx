@@ -1,7 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { installRequiredFields } from './lib/requiredFields'
 import './styles.css'
+
+installRequiredFields()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -6,7 +6,8 @@ import { useApp } from '../context/AppContext'
 
 export function SignupPage() {
   const { currentUser, signup, branding } = useApp()
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -24,12 +25,12 @@ export function SignupPage() {
       setBusy(false)
       return
     }
-    setError(await signup(name, email, password))
+    setError(await signup(firstName, lastName, email, password))
     setBusy(false)
   }
 
   return (
-    <div className="auth-page auth-page-centered">
+    <div className="auth-page auth-page-centered auth-signup">
       <div className="auth-atmosphere" aria-hidden>
         <span className="auth-orb auth-orb-a" />
         <span className="auth-orb auth-orb-b" />
@@ -54,6 +55,7 @@ export function SignupPage() {
 
         <div className="auth-form-card auth-form-card-solo">
           <header className="auth-card-head">
+            <p className="auth-signup-kicker">New account</p>
             <h2>Create account</h2>
             <p className="auth-form-lead">
               Join <strong>{branding.appName}</strong> to pick treats and track your payable.
@@ -61,17 +63,30 @@ export function SignupPage() {
           </header>
 
           <form onSubmit={onSubmit} className="stack auth-form">
-            <label>
-              Full name
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                minLength={2}
-                placeholder="Your name"
-                autoComplete="name"
-              />
-            </label>
+            <div className="signup-names">
+              <label>
+                First name
+                <input
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  required
+                  minLength={1}
+                  maxLength={40}
+                  autoComplete="given-name"
+                  placeholder="First name"
+                />
+              </label>
+              <label>
+                Last name
+                <input
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  maxLength={40}
+                  autoComplete="family-name"
+                  placeholder="Last name"
+                />
+              </label>
+            </div>
             <label>
               Email address
               <input

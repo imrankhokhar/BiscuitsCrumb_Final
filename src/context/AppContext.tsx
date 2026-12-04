@@ -48,7 +48,7 @@ interface AppContextValue {
   refreshUnreadNotifications: () => Promise<void>
   refreshPendingPayables: () => Promise<void>
   login: (email: string, password: string) => Promise<string | null>
-  signup: (name: string, email: string, password: string) => Promise<string | null>
+  signup: (firstName: string, lastName: string, email: string, password: string) => Promise<string | null>
   logout: () => Promise<void>
   addItemCharge: (itemId: string) => Promise<string>
   undoItemCharge: (chargeId: string) => Promise<void>
@@ -349,9 +349,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const signup = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (firstName: string, lastName: string, email: string, password: string) => {
       try {
-        const { user } = await api.signup(name, email, password)
+        const { user } = await api.signup(firstName, lastName, email, password)
         await loadSessionData(user)
         return null
       } catch (e) {
